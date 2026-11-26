@@ -4,7 +4,7 @@
 // request), and the program hands it in. It copies game/ and screenshots/ from beside
 // this file to /output and writes /output/dossier.json, the summary the judge reads,
 // with the vendored make.fun library. The four screenshots in screenshots/ are real
-// renders of the game's own code, staged by game/src/shots.js (?shot=chase|cockpit|
+// renders of the game's own code, staged by game/src/shots.js (?shot=chase|hangar|
 // runway|rings) and captured in a headless browser at 1280x720.
 //
 // Serve it locally with `node serve.ts`, then open http://localhost:8080.

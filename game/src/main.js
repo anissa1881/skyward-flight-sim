@@ -44,6 +44,12 @@ class Game {
         screen: this.screen, aircraft: this.aircraftId, mission: this.missionId,
         speedKt: Math.round(this.flight.speedKt), altFt: Math.round(this.flight.altFt),
         aglFt: Math.round(this.flight.aglFt), throttle: Math.round(this.flight.throttle * 100),
+        throttleTarget: Math.round(this.flight.throttleTarget * 100),
+        x: Math.round(this.flight.pos.x), z: Math.round(this.flight.pos.z),
+        hdgDeg: Math.round(((this.flight.heading * 180) / Math.PI % 360 + 360) % 360),
+        pitchDeg: Math.round((this.flight.pitch * 180) / Math.PI * 10) / 10,
+        rollDeg: Math.round((this.flight.roll * 180) / Math.PI * 10) / 10,
+        vs: Math.round(this.flight.vs * 10) / 10,
         onGround: this.flight.onGround, stall: this.flight.stall, fuel: Math.round(this.flight.fuel),
         score: this.mission ? this.mission.score : 0,
         rings: this.mission ? `${this.mission.ringIndex}/${this.mission.rings.length}` : '-',
@@ -85,7 +91,9 @@ class Game {
           let throttleUp = true;
           let throttleDown = false;
           if (mode === 'land') {
-            // Gentle ILS: hold 135 kt, descend on the 3 deg path, stay on the centreline.
+            // Gentle ILS with a crab for the crosswind: hold a heading whose ground
+            // track stays on the centreline, with a PD loop on bank so the turn never
+            // saturates (a P-only roll loop circled helplessly in a 22 kt crosswind).
             const targetSpeed = 135;
             throttleUp = f.speedKt < targetSpeed - 3;
             throttleDown = f.speedKt > targetSpeed + 3;
@@ -100,7 +108,18 @@ class Game {
             if (f.aglFt < 100) {
               pitchCmd = Math.max(-1, Math.min(1, -(-1.5 - f.vs) * 0.3));
             }
-            rollCmd = Math.max(-1, Math.min(1, -f.pos.z * 0.005));
+            // Lateral: the wind's cross component pushes the track sideways, so crab
+            // into it, plus a correction back to the centreline from lateral speed.
+            const vz = (f.pos.z - (this._prevZ ?? f.pos.z)) / STEP;
+            this._prevZ = f.pos.z;
+            const windCross = this.world.wind.z * this.world.wind.kt * 0.514;
+            const crab = Math.asin(Math.max(-0.9, Math.min(0.9, windCross / Math.max(20, f.speed))));
+            const desiredHeading = Math.PI / 2 - crab
+              - Math.max(-0.15, Math.min(0.15, f.pos.z * 0.0008))
+              - Math.max(-0.1, Math.min(0.1, vz * 0.01));
+            const headingErr = wrapAngle(desiredHeading - f.heading);
+            const rollTarget = Math.max(-0.35, Math.min(0.35, headingErr * 1.5));
+            rollCmd = Math.max(-1, Math.min(1, (rollTarget - f.roll) * 3));
             if (f.onGround) { throttleUp = false; throttleDown = true; }
           } else if (mode === 'ring') {
             pitchCmd = 0;
@@ -245,7 +264,7 @@ class Game {
         <p>${a.desc}</p>
         ${this.statBar('SPEED', a.stats.speed)}${this.statBar('AGILITY', a.stats.agility)}
         ${this.statBar('STALL MARGIN', a.stats.stall)}${this.statBar('RANGE', a.stats.range)}${this.statBar('STOL', a.stats.stol)}
-        <div class="specs">Stall ${a.stallKt} kt • Max ${a.maxSpeedKt} kt • G limit ${a.gLimit} • Fuel burn ${a.fuelBurn}x</div>
+        <div class="specs">Stall ${a.stallKt} kt • Max ${a.maxSpeedKt} kt • Climb ${a.climbRateFpm} fpm • G limit ${a.gLimit} • Fuel burn ${a.fuelBurn}x</div>
       </button>`;
     }).join('');
     wrap.querySelectorAll('[data-aircraft]').forEach((b) => b.addEventListener('click', () => this.selectAircraft(b.dataset.aircraft)));
@@ -295,7 +314,11 @@ class Game {
       this.camera.position.set(-900, 78, -140);
       this.camera.lookAt(f.pos);
     } else {
-      const want = f.pos.clone().addScaledVector(forward, -26).addScaledVector(up, 8.5)
+      // Chase: behind and above the aircraft, looking ahead. A staged shot may
+      // pull the camera further back / higher (runway final) via shotCamBack/Up.
+      const back = this.shotCamBack ?? 26;
+      const camUp = this.shotCamUp ?? 8.5;
+      const want = f.pos.clone().addScaledVector(forward, -back).addScaledVector(up, camUp)
         .addScaledVector(right, -Math.sin(f.roll) * 4);
       this.camPos.lerp(want, Math.min(1, 6 * dt));
       const look = f.pos.clone().addScaledVector(forward, 42).addScaledVector(up, 2);
@@ -373,12 +396,31 @@ class Game {
     if (shot) {
       this.shotMode = shot;
       const mode = stageShot(shot, this);
-      this.setCameraMode(mode);
-      this.showScreen('playing');
-      this.hud.setVisible(true);
+      if (mode === 'hangar') {
+        // Hangar shot: the hangar screen over the staged 3D scene. The overlay is
+        // made translucent and the cards compacted for this shot only, so the
+        // sunset city behind the cards reads in the frame.
+        const style = document.createElement('style');
+        style.textContent = '#screen-hangar{background:linear-gradient(180deg, rgba(6,14,22,0.55), rgba(6,14,22,0.68))} '
+          + '#screen-hangar .card{width:232px;padding:10px} #screen-hangar .card p{min-height:38px;font-size:12px} '
+          + '#screen-hangar h2{font-size:24px} #screen-hangar .sub{margin-bottom:12px}';
+        document.head.appendChild(style);
+        this.setCameraMode('chase');
+        this.showScreen('hangar');
+        this.hud.setVisible(false);
+      } else {
+        this.setCameraMode(mode);
+        this.showScreen('playing');
+        this.hud.setVisible(true);
+        // Flying shots: hide the centre artificial-horizon disc so the aircraft and
+        // the view ahead read cleanly; the tapes, compass and ILS stay lit.
+        const style = document.createElement('style');
+        style.textContent = '#horizon{display:none}';
+        document.head.appendChild(style);
+      }
       this.flight.syncMesh(this.mesh);
       this.updateCamera(1);
-      this.hud.update(this.flight, this.mission, this.world, 0, this.cameraMode);
+      if (mode !== 'hangar') this.hud.update(this.flight, this.mission, this.world, 0, this.cameraMode);
       this.renderer.render(this.scene, this.camera);
       window.__shotReady = true;
       return;

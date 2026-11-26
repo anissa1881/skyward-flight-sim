@@ -61,9 +61,14 @@ export class Mission {
     if (this.state !== 'active') return this.state === 'complete' ? 'MISSION COMPLETE' : 'MISSION FAILED';
     if (d.id === 'rings' || d.id === 'recon' || d.id === 'takeoff') {
       const total = this.rings.length;
-      return `FLY THROUGH ${this.ringIndex === total ? 'ALL' : 'ORANGE'} RING ${this.ringIndex}/${total}`;
+      let extra = '';
+      if (this.ringIndex < total) {
+        const dist = Math.round(this.flight.pos.distanceTo(this.rings[this.ringIndex].pos));
+        extra = `  •  NEXT RING ${dist} m`;
+      }
+      return `FLY THROUGH ${this.ringIndex === total ? 'ALL' : 'ORANGE'} RING ${this.ringIndex}/${total}${extra}`;
     }
-    if (d.id === 'ils') {
+    if (d.id === 'ils' || d.id === 'stormils') {
       return this.flight.landed ? 'LANDED — RATED' : 'ILS RWY 09 — FOLLOW THE GLIDESLOPE';
     }
     if (d.id === 'emergency') {
@@ -152,7 +157,7 @@ export class Mission {
         this.score += timeBonus;
         this.complete(`All rings — time bonus +${timeBonus}`);
       }
-    } else if (this.def.id === 'ils' || this.def.id === 'emergency') {
+    } else if (this.def.id === 'ils' || this.def.id === 'emergency' || this.def.id === 'stormils') {
       const ils = this.ils();
       if (ils.active && Math.abs(ils.locDots) < 1.5) mark('approach');
       if (f.landed && f.touchdown) {
@@ -163,6 +168,15 @@ export class Mission {
       }
     }
     if (this.messageT > 0) this.messageT -= dt;
+  }
+
+  /** Mark ring i passed (green) — used by the screenshot staging to show a course in progress. */
+  passRing(i) {
+    const ring = this.rings[i];
+    if (!ring || ring.passed) return;
+    ring.passed = true;
+    ring.mesh.material.color.setHex(PALETTE.ringDone);
+    this.ringIndex = Math.max(this.ringIndex, i + 1);
   }
 
   flash(text) {

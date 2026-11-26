@@ -6,8 +6,9 @@ export const KT = 1.94384; // m/s -> knots
 export const FT = 3.28084; // m -> feet
 export const BEST_KEY = 'skyward.best';
 
-/** The three flyable aircraft. Handling really differs: the interceptor is twitchy and
- *  fast, the airliner is heavy and forgiving, the STOL is slow and floats at low speed. */
+/** The five flyable aircraft. Handling really differs: the interceptor is twitchy and
+ *  fast, the airliner is heavy and forgiving, the STOL is slow and floats at low speed,
+ *  the trainer is the honest all-rounder, and the freighter is a heavy twin-turboprop. */
 export const AIRCRAFT = {
   falcon: {
     id: 'falcon',
@@ -23,6 +24,7 @@ export const AIRCRAFT = {
     turnRate: 1.0,
     pitchRate: 1.0,
     gLimit: 9,
+    climbRateFpm: 4500,
     fuelCap: 100,
     fuelBurn: 1.0,
     rangeNm: 420,
@@ -43,6 +45,7 @@ export const AIRCRAFT = {
     turnRate: 0.45,
     pitchRate: 0.55,
     gLimit: 2.5,
+    climbRateFpm: 2200,
     fuelCap: 100,
     fuelBurn: 0.55,
     rangeNm: 1450,
@@ -63,14 +66,57 @@ export const AIRCRAFT = {
     turnRate: 0.7,
     pitchRate: 0.8,
     gLimit: 4,
+    climbRateFpm: 900,
     fuelCap: 100,
     fuelBurn: 0.7,
     rangeNm: 620,
     desc: 'High-wing bush plane. Lifts off a short strip at 55 kt and floats on a breath of wind.',
     stats: { speed: 0.25, agility: 0.65, stall: 0.95, range: 0.55, stol: 0.98 },
   },
+  skylark: {
+    id: 'skylark',
+    name: 'Skylark T-6 Trainer',
+    role: 'Trainer',
+    color: 0xf2c230,
+    accent: 0x1f4e79,
+    maxSpeedKt: 185,
+    cruiseKt: 140,
+    stallKt: 55,
+    rotateKt: 65,
+    accel: 0.75,
+    turnRate: 0.85,
+    pitchRate: 0.9,
+    gLimit: 6,
+    climbRateFpm: 1400,
+    fuelCap: 100,
+    fuelBurn: 0.6,
+    rangeNm: 520,
+    desc: 'Prop trainer. Honest handling, forgiving stall, the plane you learn to fly in.',
+    stats: { speed: 0.35, agility: 0.8, stall: 0.9, range: 0.45, stol: 0.6 },
+  },
+  condor: {
+    id: 'condor',
+    name: 'Condor C-90 Freighter',
+    role: 'Freighter',
+    color: 0x5a6b52,
+    accent: 0xd8d3c0,
+    maxSpeedKt: 265,
+    cruiseKt: 210,
+    stallKt: 85,
+    rotateKt: 105,
+    accel: 0.6,
+    turnRate: 0.4,
+    pitchRate: 0.5,
+    gLimit: 3,
+    climbRateFpm: 1100,
+    fuelCap: 100,
+    fuelBurn: 0.7,
+    rangeNm: 1900,
+    desc: 'Twin-turboprop freighter. Heavy, steady, hauls cargo through weather the others avoid.',
+    stats: { speed: 0.5, agility: 0.25, stall: 0.7, range: 1.0, stol: 0.35 },
+  },
 };
-export const AIRCRAFT_ORDER = ['falcon', 'skybus', 'bush'];
+export const AIRCRAFT_ORDER = ['falcon', 'skybus', 'bush', 'skylark', 'condor'];
 
 /** The three locations. Each one re-seeds the terrain, the palette and the skyline. */
 export const LOCATIONS = {
@@ -169,7 +215,7 @@ export const WEATHER = {
 };
 export const WEATHER_ORDER = ['clear', 'sunset', 'storm'];
 
-/** Five missions. Each names its location, weather, recommended aircraft and objectives. */
+/** Six missions. Each names its location, weather, recommended aircraft and objectives. */
 export const MISSIONS = {
   takeoff: {
     id: 'takeoff',
@@ -237,8 +283,21 @@ export const MISSIONS = {
       { id: 'gates', text: 'Photo gates 0/4 — below 500 ft AGL' },
     ],
   },
+  stormils: {
+    id: 'stormils',
+    name: 'Thunderstorm ILS Landing',
+    desc: 'A loaded Condor freighter in a full storm: gusts, rain haze and a 22 kt crosswind on RWY 09. Fly the ILS and put her down.',
+    location: 'meridian',
+    weather: 'storm',
+    aircraft: 'condor',
+    timeLimit: 480,
+    objectives: [
+      { id: 'approach', text: 'Join the ILS for RWY 09' },
+      { id: 'land', text: 'Land inside the envelope' },
+    ],
+  },
 };
-export const MISSION_ORDER = ['takeoff', 'rings', 'ils', 'emergency', 'recon'];
+export const MISSION_ORDER = ['takeoff', 'rings', 'ils', 'emergency', 'recon', 'stormils'];
 
 export const RUNWAY = {
   length: 3200,

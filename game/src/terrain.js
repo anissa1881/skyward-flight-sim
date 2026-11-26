@@ -142,6 +142,13 @@ export class World {
     };
     desig(-L / 2 + 90, -12); desig(-L / 2 + 90, 12);
     desig(L / 2 - 90, -12); desig(L / 2 - 90, 12);
+    // Approach light system: white bars stepping out 720 m before the RWY 09 threshold.
+    for (let i = 1; i <= 6; i += 1) {
+      const bar = new THREE.Mesh(new THREE.PlaneGeometry(3, 24), white);
+      bar.rotation.x = -Math.PI / 2;
+      bar.position.set(-L / 2 - i * 120, RUNWAY.elevation + 0.3, 0);
+      g.add(bar);
+    }
     // PAPI: 4 units left of the approach end (RWY 09), 300 m past the threshold.
     const papiX = -L / 2 + 300;
     for (let i = 0; i < 4; i += 1) {
@@ -268,20 +275,55 @@ export class World {
     this.scene.add(sun);
     this.scene.add(new THREE.HemisphereLight(0xbfd9ee, 0x4a5a3a, 0.75));
     this.sun = sun;
+    // A visible sun disc + halo: the directional light alone draws no sun, so at low
+    // sun (sunset) the horizon would show only a coloured sky. Two camera-facing
+    // sprites sit far out on the sun's ray — a bright core and a wide soft glow.
+    const glowCanvas = document.createElement('canvas');
+    glowCanvas.width = 256; glowCanvas.height = 256;
+    const gctx = glowCanvas.getContext('2d');
+    const grad = gctx.createRadialGradient(128, 128, 0, 128, 128, 128);
+    grad.addColorStop(0, 'rgba(255,244,200,1)');
+    grad.addColorStop(0.25, 'rgba(255,200,110,0.85)');
+    grad.addColorStop(0.6, 'rgba(255,150,60,0.28)');
+    grad.addColorStop(1, 'rgba(255,140,50,0)');
+    gctx.fillStyle = grad;
+    gctx.fillRect(0, 0, 256, 256);
+    const glowTex = new THREE.CanvasTexture(glowCanvas);
+    const sunDir = new THREE.Vector3(
+      Math.cos(elev) * Math.sin(az), Math.sin(elev), Math.cos(elev) * Math.cos(az),
+    );
+    const glow = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: glowTex, transparent: true, depthWrite: false, fog: false,
+      opacity: W.id === 'sunset' ? 0.95 : 0.55,
+    }));
+    glow.position.copy(sunDir).multiplyScalar(11500);
+    glow.scale.set(6800, 6800, 1);
+    this.scene.add(glow);
+    const core = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: glowTex, transparent: true, depthWrite: false, fog: false, opacity: 1,
+    }));
+    core.position.copy(sunDir).multiplyScalar(11400);
+    core.scale.set(1300, 1300, 1);
+    this.scene.add(core);
+    this.sunSprites = [glow, core];
     const windRad = ((W.windDir + 180) * Math.PI) / 180;
     this.wind = { x: Math.sin(windRad), z: Math.cos(windRad), kt: W.windKt };
   }
 
-  /** PAPI colours from the aircraft's angle above the PAPI units (3.0 deg glide). */
+  /** PAPI colours from the aircraft's angle above the PAPI units (3.0 deg glide).
+   *  The 3D units change colour with the angle too, so the lights on the ground match
+   *  the PAPI dots on the HUD. */
   updatePapi(px, py, pz) {
     const papiX = -RUNWAY.length / 2 + 300;
     const dx = px - papiX;
     const dz = pz - 44;
     const dist = Math.hypot(dx, dz);
-    if (dist < 50) return [1, 1, 1, 1];
-    const angle = (Math.atan2(py - (RUNWAY.elevation + 1), dist) * 180) / Math.PI;
+    const angle = dist < 50 ? 3.0
+      : (Math.atan2(py - (RUNWAY.elevation + 1), dist) * 180) / Math.PI;
     const thresholds = [3.5, 3.2, 2.8, 2.5];
-    return thresholds.map((t) => (angle > t ? 1 : 0));
+    const colors = thresholds.map((t) => (angle > t ? 1 : 0));
+    this.papiUnits.forEach((u, i) => u.material.color.setHex(colors[i] ? 0xffffff : 0xff2222));
+    return colors;
   }
 
   update(dt) {

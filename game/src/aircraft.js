@@ -1,4 +1,4 @@
-// The three aircraft, each built from Three.js primitives with its own silhouette, plus the
+// The five aircraft, each built from Three.js primitives with its own silhouette, plus the
 // arcade flight model: throttle, lift, drag, stall, banked turns, gear, flaps, fuel and G.
 
 import { AIRCRAFT, KT, FT } from './config.js';
@@ -62,6 +62,41 @@ export function buildAircraft(kind) {
     el.rotation.x = Math.PI / 2;
     const er = add(new THREE.Mesh(engGeo, dark), 6.5, -1.9, -1);
     er.rotation.x = Math.PI / 2;
+  } else if (kind === 'skylark') {
+    // Skylark T-6 trainer: low wing, single prop, bubble canopy, yellow trainer paint.
+    const fus = add(new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.55, 7.5, 10), body), 0, 0, 0);
+    fus.rotation.x = Math.PI / 2;
+    const nose = add(new THREE.Mesh(new THREE.ConeGeometry(0.7, 1.8, 10), accent), 0, 0, -4.6);
+    nose.rotation.x = -Math.PI / 2;
+    const canopy = add(new THREE.Mesh(new THREE.SphereGeometry(0.65, 10, 8), glass), 0, 0.6, -0.8);
+    canopy.scale.set(1, 0.8, 1.9);
+    const wing = add(new THREE.Mesh(new THREE.BoxGeometry(9.5, 0.18, 1.9), body), 0, -0.35, 0.3);
+    const stab = add(new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.14, 1.1), body), 0, 0.15, 3.5);
+    const fin = add(new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.4, 1.4), accent), 0, 0.75, 3.4);
+    fin.rotation.x = -0.3;
+    const prop = add(new THREE.Mesh(new THREE.BoxGeometry(0.16, 3.0, 0.28), dark), 0, 0, -5.7);
+    g.userData.prop = prop;
+  } else if (kind === 'condor') {
+    // Condor C-90 freighter: high wing, twin turboprops, T-tail, boxy cargo fuselage.
+    const fus = add(new THREE.Mesh(new THREE.BoxGeometry(3.4, 3.0, 16), body), 0, 0, 0);
+    const nose = add(new THREE.Mesh(new THREE.SphereGeometry(1.7, 10, 8), body), 0, 0, -8);
+    nose.scale.set(1, 0.88, 1.2);
+    const canopy = add(new THREE.Mesh(new THREE.SphereGeometry(1.2, 10, 8), glass), 0, 0.9, -6.8);
+    canopy.scale.set(1, 0.5, 1.4);
+    const stripe = add(new THREE.Mesh(new THREE.BoxGeometry(3.5, 0.5, 13), accent), 0, 0.4, 0.5);
+    const wing = add(new THREE.Mesh(new THREE.BoxGeometry(22, 0.35, 3.4), body), 0, 1.7, -0.5);
+    const stab = add(new THREE.Mesh(new THREE.BoxGeometry(7.5, 0.3, 2.0), body), 0, 3.4, 7.6);
+    const fin = add(new THREE.Mesh(new THREE.BoxGeometry(0.3, 4.2, 2.6), accent), 0, 1.8, 7.6);
+    fin.rotation.x = -0.2;
+    const nacGeo = new THREE.CylinderGeometry(0.9, 0.9, 4.5, 10);
+    const n1 = add(new THREE.Mesh(nacGeo, dark), -6.5, 0.6, -1.5);
+    n1.rotation.x = Math.PI / 2;
+    const n2 = add(new THREE.Mesh(nacGeo, dark), 6.5, 0.6, -1.5);
+    n2.rotation.x = Math.PI / 2;
+    const propGeo = new THREE.BoxGeometry(0.16, 3.2, 0.3);
+    const p1 = add(new THREE.Mesh(propGeo, dark), -6.5, 0.6, -3.9);
+    const p2 = add(new THREE.Mesh(propGeo, dark), 6.5, 0.6, -3.9);
+    g.userData.props = [p1, p2];
   } else {
     // Bushmaster STOL: high wing, big tundra tyres, tail-dragger stance.
     const fus = add(new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.7, 8.5, 10), body), 0, 0, 0);
@@ -303,5 +338,6 @@ export class Flight {
     group.rotation.z = -this.roll;
     if (group.userData.gear) group.userData.gear.visible = this.gear;
     if (group.userData.prop) group.userData.prop.rotation.z = this.propSpin;
+    if (group.userData.props) for (const p of group.userData.props) p.rotation.z = this.propSpin;
   }
 }

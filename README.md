@@ -12,8 +12,8 @@ Serve `game/` with any static server — `node serve.ts` then open http://localh
 
 ## What's in it
 
-- **Hangar with 3 aircraft** — Falcon-9 Interceptor (fast, twitchy), Skybus 240 Airliner (stable, long range) and Bushmaster STOL (lifts off a short strip at 55 kt). Each has its own 3D model, specs and stat bars, and handling that really differs.
-- **5 missions** — Takeoff & Departure, Canyon Ring Slalom, ILS Crosswind Approach, Low-Fuel Emergency Diversion, Skyline Low-Pass Recon — each with named objectives, a timer and a landing rating.
+- **Hangar with 5 aircraft** — Falcon-9 Interceptor (fast, twitchy), Skybus 240 Airliner (stable, long range), Bushmaster STOL (lifts off a short strip at 55 kt), Skylark T-6 Trainer (honest, forgiving) and Condor C-90 Freighter (heavy twin-turboprop, hauls through storms). Each has its own 3D model, specs and stat bars, and handling that really differs.
+- **6 missions** — Takeoff & Departure, Canyon Ring Slalom, ILS Crosswind Approach, Low-Fuel Emergency Diversion, Skyline Low-Pass Recon, Thunderstorm ILS Landing — each with named objectives, a timer and a landing rating.
 - **3 locations** — Meridian City (coastal metropolis), Green Valley (river canyon) and Alpine Ridge (snow peaks) — and **3 weather presets** — Clear, Golden Sunset and Overcast Storm (fog, wind, turbulence).
 - **Glass-cockpit HUD** — heading tape, airspeed tape with Mach, altimeter with AGL and VSI, artificial horizon with pitch ladder, throttle/fuel/G/AOA, gear/flaps/SAS, wind, ILS localizer + glideslope with PAPI, ND radar and EICAS in cockpit view.
 - **Cameras** — chase, cockpit and tower (V / C). Pause (P / Esc), best score saved locally.
@@ -24,4 +24,4 @@ Throttle W/S · pitch & roll arrow keys or mouse · rudder Q/E · gear G · flap
 
 ## Entry
 
-`main.ts` (Node 22, stdlib only) copies `game/` and `screenshots/` to `/output` and writes `dossier.json` with the vendored make.fun library (`vendor/makefun-game.ts`). Screenshots are real renders of the game, staged by `game/src/shots.js` (`?shot=chase|cockpit|runway|rings`).
+`main.ts` (Node 22, stdlib only) copies `game/` and `screenshots/` to `/output` and writes `dossier.json` with the vendored make.fun library (`vendor/makefun-game.ts`). Screenshots are real renders of the game, staged by `game/src/shots.js` (`?shot=chase|hangar|runway|rings`, plus `cockpit` for a spare).
