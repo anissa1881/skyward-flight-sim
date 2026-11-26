@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Skyward — 3D Flight Simulator</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0a141e; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color: #eef1f5; }
+  #game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+  #status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  /* ---------- HUD ---------- */
+  #hud { position: fixed; inset: 0; pointer-events: none; display: none; font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; z-index: 2; }
+  #hud .panel { background: rgba(8,16,24,0.55); border: 1px solid rgba(125,255,176,0.25); border-radius: 6px; padding: 6px 8px; }
+  #compass-wrap { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); text-align: center; }
+  #compass { display: block; }
+  #hdg { color: #7dffb0; font-size: 20px; font-weight: 700; margin-top: -4px; }
+  #obj-line { position: absolute; top: 96px; left: 50%; transform: translateX(-50%); text-align: center; font-size: 15px; color: #ffd23f; text-shadow: 0 1px 3px #000; white-space: nowrap; }
+  #obj-line span { margin: 0 10px; }
+  #speed-wrap { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); text-align: center; }
+  #alt-wrap { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); text-align: center; }
+  #speed-wrap canvas, #alt-wrap canvas { display: block; }
+  .tape-val { color: #7dffb0; font-size: 20px; font-weight: 700; }
+  .tape-sub { color: #9fb3c8; font-size: 12px; }
+  #horizon { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); opacity: 0.94; border-radius: 50%; }
+  #engines { position: absolute; left: 14px; bottom: 14px; width: 230px; font-size: 13px; background: rgba(8,16,24,0.9); border: 1px solid rgba(125,255,176,0.3); border-radius: 6px; padding: 8px 10px; }
+  #engines .row { display: flex; align-items: center; gap: 6px; margin: 3px 0; }
+  #engines .lbl { width: 52px; color: #9fb3c8; }
+  #engines .bar { flex: 1; height: 10px; background: #16222e; border-radius: 3px; overflow: hidden; }
+  #engines .bar i { display: block; height: 100%; background: #7dffb0; }
+  #engines .val { width: 44px; text-align: right; color: #7dffb0; }
+  #status-panel { position: absolute; right: 14px; bottom: 14px; width: 250px; font-size: 13px; text-align: right; background: rgba(8,16,24,0.9); border: 1px solid rgba(125,255,176,0.3); border-radius: 6px; padding: 8px 10px; }
+  .chip { display: inline-block; padding: 2px 8px; margin: 2px; border-radius: 3px; background: #16222e; color: #5a6b7d; border: 1px solid #2a3a4a; }
+  .chip.on { background: #12351f; color: #7dffb0; border-color: #7dffb0; }
+  #wind { color: #cfe3f5; margin-top: 4px; }
+  #ils-line { color: #ffd23f; margin-top: 4px; }
+  #ils-bars { position: relative; width: 120px; height: 60px; margin: 4px 0 4px auto; background: rgba(8,16,24,0.6); border: 1px solid rgba(125,255,176,0.25); }
+  #ils-loc { position: absolute; width: 4px; height: 100%; background: #7dffb0; left: 50%; top: 0; transform: translateX(-50%); }
+  #ils-gs { position: absolute; width: 100%; height: 4px; background: #ffd23f; top: 50%; left: 0; transform: translateY(-50%); }
+  #papi { display: flex; gap: 5px; justify-content: flex-end; margin-top: 4px; }
+  #papi i { width: 16px; height: 16px; border-radius: 50%; background: #333; border: 1px solid #555; display: block; }
+  #papi-text { color: #cfe3f5; }
+  #nd-wrap { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); display: none; text-align: center; }
+  #nd { display: block; }
+  #eicas { font-size: 12px; color: #cfe3f5; margin-top: 2px; }
+  #score-big { position: absolute; top: 10px; right: 14px; font-size: 26px; font-weight: 800; color: #ffd23f; text-shadow: 0 1px 3px #000; }
+  #warn { position: absolute; top: 150px; left: 50%; transform: translateX(-50%); color: #ff5a5a; font-size: 26px; font-weight: 800; letter-spacing: 2px; display: none; animation: blink 0.5s steps(2) infinite; text-shadow: 0 0 12px #ff0000; }
+  @keyframes blink { 50% { opacity: 0.25; } }
+  #flash { position: absolute; top: 38%; left: 50%; transform: translate(-50%, -50%); color: #7dffb0; font-size: 30px; font-weight: 800; opacity: 0; transition: opacity 0.3s; text-shadow: 0 2px 8px #000; white-space: nowrap; }
+  #cockpit-frame { position: fixed; left: 0; right: 0; bottom: 0; height: 26vh; display: none; pointer-events: none; z-index: 1;
+    background: linear-gradient(to top, rgba(10,14,20,0.98) 0%, rgba(10,14,20,0.85) 45%, rgba(10,14,20,0) 100%); }
+  #cockpit-frame::after { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 3px; background: linear-gradient(90deg, transparent, #3a4a58 20%, #3a4a58 80%, transparent); }
+  /* ---------- Screens ---------- */
+  .screen { position: fixed; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center; background: linear-gradient(180deg, rgba(6,14,22,0.88), rgba(6,14,22,0.94)); z-index: 10; padding: 20px; overflow-y: auto; }
+  .screen h1 { font-size: 54px; margin: 0; letter-spacing: 6px; color: #7dffb0; text-shadow: 0 0 24px rgba(125,255,176,0.5); }
+  .screen h2 { font-size: 30px; margin: 0 0 6px; color: #7dffb0; letter-spacing: 3px; }
+  .screen .sub { color: #9fb3c8; margin: 4px 0 22px; font-size: 16px; }
+  .screen button { cursor: pointer; }
+  .btn { background: #12351f; color: #7dffb0; border: 1px solid #7dffb0; border-radius: 6px; padding: 12px 28px; font-size: 16px; font-weight: 700; margin: 6px; }
+  .btn:hover { background: #1a4a2a; }
+  .btn.ghost { background: transparent; color: #cfe3f5; border-color: #3a4a58; }
+  .cards { display: flex; gap: 14px; flex-wrap: wrap; justify-content: center; max-width: 1100px; }
+  .card { width: 300px; text-align: left; background: #101c28; border: 1px solid #2a3a4a; border-radius: 10px; padding: 14px; color: #eef1f5; }
+  .card:hover { border-color: #7dffb0; }
+  .card.sel { border-color: #7dffb0; box-shadow: 0 0 0 2px rgba(125,255,176,0.4); }
+  .card h3 { margin: 0 0 2px; font-size: 18px; }
+  .card .role { color: #7dffb0; font-size: 12px; margin-bottom: 8px; }
+  .card p { font-size: 13px; color: #cfe3f5; margin: 6px 0 10px; min-height: 52px; }
+  .card .specs { font-size: 12px; color: #9fb3c8; margin-top: 8px; }
+  .stat { display: flex; align-items: center; gap: 6px; font-size: 11px; color: #9fb3c8; margin: 3px 0; }
+  .stat span { width: 92px; }
+  .stat .bar { flex: 1; height: 7px; background: #16222e; border-radius: 3px; overflow: hidden; }
+  .stat .bar i { display: block; height: 100%; background: #7dffb0; }
+  .stat b { width: 26px; text-align: right; color: #cfe3f5; }
+  .sel-row { display: flex; gap: 8px; margin: 10px 0; align-items: center; flex-wrap: wrap; justify-content: center; }
+  .sel-row .lbl { color: #9fb3c8; font-size: 13px; }
+  .sel-row button { background: #16222e; color: #cfe3f5; border: 1px solid #2a3a4a; border-radius: 5px; padding: 7px 14px; font-size: 13px; }
+  .sel-row button.sel { border-color: #7dffb0; color: #7dffb0; }
+  #howto { display: none; max-width: 640px; background: #101c28; border: 1px solid #2a3a4a; border-radius: 10px; padding: 14px 20px; font-size: 14px; line-height: 1.7; margin-top: 14px; text-align: left; }
+  #howto b { color: #7dffb0; }
+  #sum-lines { font-size: 16px; line-height: 1.9; color: #cfe3f5; margin: 10px 0; }
+  #sum-best { color: #ffd23f; font-size: 16px; font-weight: 700; }
+  #best-line { color: #9fb3c8; margin-top: 16px; }
+</style>
+</head>
+<body>
+<canvas id="game" aria-label="Skyward 3D Flight Simulator"></canvas>
+<p id="status" role="status" aria-live="polite"></p>
+
+<!-- ============ HUD ============ -->
+<div id="hud">
+  <div id="compass-wrap"><canvas id="compass" width="420" height="44"></canvas><div id="hdg">090</div></div>
+  <div id="obj-line"><span id="obj-text"></span><span id="obj-score"></span><span id="obj-time"></span></div>
+  <div id="speed-wrap"><canvas id="speed-tape" width="70" height="220"></canvas><div class="tape-val" id="ias">0</div><div class="tape-sub" id="mach">M .00</div></div>
+  <div id="alt-wrap"><canvas id="alt-tape" width="70" height="220"></canvas><div class="tape-val" id="alt">0</div><div class="tape-sub" id="agl">AGL 0</div><div class="tape-sub" id="vsi">VSI +0</div></div>
+  <canvas id="horizon" width="240" height="240"></canvas>
+  <div id="engines" class="panel">
+    <div class="row"><span class="lbl">THR</span><div class="bar"><i id="thr-fill"></i></div><span class="val" id="thr-val">0%</span></div>
+    <div class="row"><span class="lbl">FUEL</span><div class="bar"><i id="fuel-fill"></i></div><span class="val" id="fuel-val">100%</span></div>
+    <div class="row"><span class="lbl">G</span><span class="val" id="g-val">1.0 G</span><span class="lbl" style="width:auto">AOA</span><span class="val" id="aoa-val">0.0°</span></div>
+  </div>
+  <div id="status-panel" class="panel">
+    <span class="chip on" id="gear">GEAR</span><span class="chip" id="flaps">FLAPS 0</span><span class="chip on" id="sas">SAS</span>
+    <div id="wind">WIND 270°/4KT</div>
+    <div id="ils-line">ILS RWY 09</div>
+    <div id="ils-bars"><div id="ils-loc"></div><div id="ils-gs"></div></div>
+    <div id="papi"><i></i><i></i><i></i><i></i></div>
+    <div id="papi-text">PAPI --</div>
+  </div>
+  <div id="nd-wrap"><canvas id="nd" width="200" height="200"></canvas><div id="eicas"></div></div>
+  <div id="score-big">0</div>
+  <div id="warn"></div>
+  <div id="flash"></div>
+</div>
+<div id="cockpit-frame"></div>
+
+<!-- ============ Title ============ -->
+<div class="screen" id="screen-title">
+  <h1>SKYWARD</h1>
+  <div class="sub">3D Flight Simulator — three aircraft, five missions, three skies</div>
+  <div><button class="btn" id="title-hangar">ENTER HANGAR</button><button class="btn ghost" id="title-how">HOW TO FLY</button></div>
+  <div id="howto">
+    <b>Throttle</b> W / S (Shift / Ctrl for fine) &nbsp;•&nbsp; <b>Pitch &amp; roll</b> arrow keys or mouse (move to steer)<br>
+    <b>Rudder</b> Q / E &nbsp;•&nbsp; <b>Gear</b> G &nbsp;•&nbsp; <b>Flaps</b> F &nbsp;•&nbsp; <b>Brakes</b> B (on ground)<br>
+    <b>Camera</b> V / C (chase / cockpit / tower) &nbsp;•&nbsp; <b>SAS</b> X &nbsp;•&nbsp; <b>HUD</b> H &nbsp;•&nbsp; <b>Pause</b> P / Esc<br>
+    Take off above rotation speed, watch the stall warning, and land on the centreline with a gentle sink rate.
+  </div>
+  <div id="best-line"></div>
+</div>
+
+<!-- ============ Hangar ============ -->
+<div class="screen" id="screen-hangar">
+  <h2>HANGAR — CHOOSE YOUR AIRCRAFT</h2>
+  <div class="sub">Each one flies differently. Pick the tool for the mission.</div>
+  <div class="cards" id="hangar-cards"></div>
+  <div><button class="btn" id="hangar-next">CONTINUE TO MISSIONS →</button></div>
+</div>
+
+<!-- ============ Missions ============ -->
+<div class="screen" id="screen-missions">
+  <h2>MISSIONS</h2>
+  <div class="sub">Five sorties. Fly the objective, mind the fuel, bring her home.</div>
+  <div class="cards" id="mission-cards"></div>
+  <div class="sel-row"><span class="lbl">LOCATION</span><span id="loc-sel"></span></div>
+  <div class="sel-row"><span class="lbl">WEATHER</span><span id="wx-sel"></span></div>
+  <div><button class="btn" id="mission-fly">FLY ✈</button><button class="btn ghost" id="mission-back">← HANGAR</button></div>
+</div>
+
+<!-- ============ Pause ============ -->
+<div class="screen" id="screen-pause">
+  <h2>PAUSED</h2>
+  <div class="sub">The sky will wait.</div>
+  <div><button class="btn" id="pause-resume">RESUME</button><button class="btn ghost" id="pause-restart">RESTART MISSION</button><button class="btn ghost" id="pause-quit">QUIT TO MISSIONS</button></div>
+</div>
+
+<!-- ============ Summary ============ -->
+<div class="screen" id="screen-summary">
+  <h2 id="sum-title">MISSION COMPLETE</h2>
+  <div class="sub" id="sum-mission"></div>
+  <div id="sum-result" style="color:#ffd23f;font-size:18px"></div>
+  <div id="sum-lines"></div>
+  <div id="sum-best"></div>
+  <div><button class="btn" id="sum-again">FLY AGAIN</button><button class="btn ghost" id="sum-missions">MISSIONS</button><button class="btn ghost" id="sum-hangar">HANGAR</button></div>
+</div>
+
+<script src="./vendor/three.min.js"></script>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
