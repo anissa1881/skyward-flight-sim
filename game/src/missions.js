@@ -24,34 +24,87 @@ export class Mission {
     this.messageT = 0;
   }
 
-  /** Ring courses, placed from the terrain so every gate is flyable. */
+  /** Ring courses, placed from the terrain so every gate is flyable. The slalom is a
+   *  smooth sine wave: uniform 750 m spacing, gentle altitude, so each ring reads as
+   *  the next step of one line instead of a scattered zig-zag. */
   buildRings() {
     const W = this.world;
     const courses = {
       takeoff: [
         [600, 150, 0], [1600, 260, -350], [2600, 380, 250],
       ],
+      // Canyon slalom: 8 rings, 750 m apart, z follows a sine wave (±170 m), altitude
+      // ground + 75 m with a gentle ±10 m swell. No ring overlaps the next from behind.
       rings: [
-        [-800, 0, -600], [200, 0, -200], [1100, 0, 300], [1900, 0, -250],
-        [2700, 0, 350], [3500, 0, -100], [4300, 0, 300], [5100, 0, 0],
+        [-800, 0, 0], [-50, 0, 133], [700, 0, 165], [1450, 0, 73],
+        [2200, 0, -75], [2950, 0, -166], [3700, 0, -129], [4450, 0, 3],
       ],
       recon: [
         [2500, 120, -2200], [3200, 130, -2200], [3900, 120, -2200], [4600, 130, -2200],
       ],
+      // Harbour rescue run: 6 low rings over the bay west of the field, in a gentle
+      // arc, all at fixed low altitude (60–65 m) so the helicopter stays below 300 ft.
+      rescue: [
+        [-1000, 60, -300], [-200, 65, -150], [600, 60, 0],
+        [1400, 65, 150], [2200, 60, 300], [3000, 65, 150],
+      ],
     };
     const pts = courses[this.def.id] || [];
-    for (const [x, , z] of pts) {
+    for (const [x, gy, z] of pts) {
       const y = this.def.id === 'rings'
-        ? W.groundHeight(x, z) + 70 + ((x * 7 + z * 13) % 40)
-        : (this.def.id === 'takeoff' ? [150, 260, 380][this.rings.length] : 120 + (this.rings.length % 2) * 10);
+        ? W.groundHeight(x, z) + 75 + Math.round(10 * Math.sin(x * 0.002))
+        : (this.def.id === 'takeoff' ? [150, 260, 380][this.rings.length]
+          : this.def.id === 'rescue' ? gy
+          : 120 + (this.rings.length % 2) * 10);
       const mesh = new THREE.Mesh(
         new THREE.TorusGeometry(RING_RADIUS, 2.2, 10, 40),
-        new THREE.MeshBasicMaterial({ color: PALETTE.ring }),
+        new THREE.MeshBasicMaterial({ color: PALETTE.ring, transparent: true, opacity: 0.55 }),
       );
       mesh.position.set(x, y, z);
       mesh.rotation.y = Math.PI / 2; // face the runway heading (east)
       this.scene.add(mesh);
       this.rings.push({ mesh, pos: new THREE.Vector3(x, y, z), passed: false });
+    }
+    // Halo sprite that always sits on the NEXT ring, so the ring to fly through
+    // glows bright orange while passed rings go green and later rings stay dim.
+    const haloCanvas = document.createElement('canvas');
+    haloCanvas.width = 128; haloCanvas.height = 128;
+    const hctx = haloCanvas.getContext('2d');
+    const grad = hctx.createRadialGradient(64, 64, 0, 64, 64, 64);
+    grad.addColorStop(0, 'rgba(255,170,40,0.85)');
+    grad.addColorStop(0.45, 'rgba(255,140,20,0.35)');
+    grad.addColorStop(1, 'rgba(255,140,20,0)');
+    hctx.fillStyle = grad;
+    hctx.fillRect(0, 0, 128, 128);
+    this.nextHalo = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: new THREE.CanvasTexture(haloCanvas), transparent: true, depthWrite: false, fog: false,
+    }));
+    this.nextHalo.scale.set(110, 110, 1);
+    this.scene.add(this.nextHalo);
+    this.updateRingVisuals();
+  }
+
+  /** Passed = green + dim, next = bright orange + halo, later = dim orange. */
+  updateRingVisuals() {
+    this.rings.forEach((ring, i) => {
+      if (ring.passed) {
+        ring.mesh.material.color.setHex(PALETTE.ringDone);
+        ring.mesh.material.opacity = 0.65;
+      } else if (i === this.ringIndex) {
+        ring.mesh.material.color.setHex(0xffa01a);
+        ring.mesh.material.opacity = 1;
+      } else {
+        ring.mesh.material.color.setHex(PALETTE.ring);
+        ring.mesh.material.opacity = 0.55;
+      }
+    });
+    if (this.nextHalo) {
+      if (this.ringIndex < this.rings.length) {
+        this.nextHalo.visible = true;
+        this.nextHalo.position.copy(this.rings[this.ringIndex].pos);
+      } else {
+        this.nextHalo.visible = false;
+      }
     }
   }
 
@@ -59,7 +112,7 @@ export class Mission {
   objectiveText() {
     const d = this.def;
     if (this.state !== 'active') return this.state === 'complete' ? 'MISSION COMPLETE' : 'MISSION FAILED';
-    if (d.id === 'rings' || d.id === 'recon' || d.id === 'takeoff') {
+    if (d.id === 'rings' || d.id === 'recon' || d.id === 'takeoff' || d.id === 'rescue') {
       const total = this.rings.length;
       let extra = '';
       if (this.ringIndex < total) {
@@ -136,8 +189,8 @@ export class Mission {
       const d = f.pos.distanceTo(ring.pos);
       if (d < RING_RADIUS - 4) {
         ring.passed = true;
-        ring.mesh.material.color.setHex(PALETTE.ringDone);
         this.ringIndex += 1;
+        this.updateRingVisuals();
         const bonus = this.def.id === 'rings' ? 200 : 150;
         this.score += bonus;
         this.flash(`RING ${this.ringIndex}/${this.rings.length}  +${bonus}`);
@@ -151,7 +204,7 @@ export class Mission {
       if (f.altFt > 3000) mark('climb');
       if (this.ringIndex >= this.rings.length) mark('gates');
       if (o.every((x) => x.done)) this.complete('Departure complete');
-    } else if (this.def.id === 'rings' || this.def.id === 'recon') {
+    } else if (this.def.id === 'rings' || this.def.id === 'recon' || this.def.id === 'rescue') {
       if (this.ringIndex >= this.rings.length) {
         const timeBonus = Math.max(0, Math.round(this.timer)) * 5;
         this.score += timeBonus;
@@ -175,8 +228,8 @@ export class Mission {
     const ring = this.rings[i];
     if (!ring || ring.passed) return;
     ring.passed = true;
-    ring.mesh.material.color.setHex(PALETTE.ringDone);
     this.ringIndex = Math.max(this.ringIndex, i + 1);
+    this.updateRingVisuals();
   }
 
   flash(text) {
@@ -197,5 +250,6 @@ export class Mission {
 
   dispose() {
     for (const r of this.rings) this.scene.remove(r.mesh);
+    if (this.nextHalo) this.scene.remove(this.nextHalo);
   }
 }

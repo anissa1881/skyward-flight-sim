@@ -12,9 +12,9 @@ Serve `game/` with any static server — `node serve.ts` then open http://localh
 
 ## What's in it
 
-- **Hangar with 5 aircraft** — Falcon-9 Interceptor (fast, twitchy), Skybus 240 Airliner (stable, long range), Bushmaster STOL (lifts off a short strip at 55 kt), Skylark T-6 Trainer (honest, forgiving) and Condor C-90 Freighter (heavy twin-turboprop, hauls through storms). Each has its own 3D model, specs and stat bars, and handling that really differs.
-- **6 missions** — Takeoff & Departure, Canyon Ring Slalom, ILS Crosswind Approach, Low-Fuel Emergency Diversion, Skyline Low-Pass Recon, Thunderstorm ILS Landing — each with named objectives, a timer and a landing rating.
-- **3 locations** — Meridian City (coastal metropolis), Green Valley (river canyon) and Alpine Ridge (snow peaks) — and **3 weather presets** — Clear, Golden Sunset and Overcast Storm (fog, wind, turbulence).
+- **Hangar with 7 aircraft** — Falcon-9 Interceptor (fast, twitchy), Skybus 240 Airliner (stable, long range), Bushmaster STOL (lifts off a short strip at 55 kt), Skylark T-6 Trainer (honest, forgiving), Condor C-90 Freighter (heavy twin-turboprop, hauls through storms), Heron H-60 Helicopter (lifts off at 30 kt, turns on a dime) and Albatross G-2 Motor Glider (20 m wing, sips fuel, floats forever). Each has its own 3D model, specs and stat bars, and handling that really differs.
+- **7 missions** — Takeoff & Departure, Canyon Ring Slalom, ILS Crosswind Approach, Low-Fuel Emergency Diversion, Skyline Low-Pass Recon, Thunderstorm ILS Landing, Harbour Rescue (low-level ring run in the rain, in the helicopter) — each with named objectives, a timer and a landing rating.
+- **3 locations** — Meridian City (coastal metropolis), Green Valley (river canyon) and Alpine Ridge (snow peaks) — and **5 weather presets** — Clear, Golden Sunset, Overcast Storm, Rain (visible rain streaks) and Thunderstorm (heavy rain, 28 kt gusts).
 - **Glass-cockpit HUD** — heading tape, airspeed tape with Mach, altimeter with AGL and VSI, artificial horizon with pitch ladder, throttle/fuel/G/AOA, gear/flaps/SAS, wind, ILS localizer + glideslope with PAPI, ND radar and EICAS in cockpit view.
 - **Cameras** — chase, cockpit and tower (V / C). Pause (P / Esc), best score saved locally.
 

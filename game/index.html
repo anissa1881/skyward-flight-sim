@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Skyward — 3D Flight Simulator</title>
+<link rel="icon" href="data:,">
 <style>
   html, body { margin: 0; height: 100%; overflow: hidden; background: #0a141e; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color: #eef1f5; }
   #game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
@@ -75,6 +76,12 @@
   .sel-row .lbl { color: #9fb3c8; font-size: 13px; }
   .sel-row button { background: #16222e; color: #cfe3f5; border: 1px solid #2a3a4a; border-radius: 5px; padding: 7px 14px; font-size: 13px; }
   .sel-row button.sel { border-color: #7dffb0; color: #7dffb0; }
+  #hangar-overview { display: grid; grid-template-columns: 1.4fr 1fr 1fr; gap: 14px; max-width: 1100px; width: 100%; margin: 4px 0 12px; text-align: left; }
+  #hangar-overview .ov-col { background: rgba(16,28,40,0.92); border: 1px solid #2a3a4a; border-radius: 8px; padding: 10px 12px; }
+  #hangar-overview h4 { margin: 0 0 6px; font-size: 12px; letter-spacing: 2px; color: #7dffb0; }
+  #hangar-overview ul { margin: 0; padding: 0; list-style: none; font-size: 12px; line-height: 1.65; color: #cfe3f5; }
+  #hangar-overview ul b { color: #ffd23f; font-weight: 600; }
+  #hangar-overview .ov-note { font-size: 12px; line-height: 1.65; color: #cfe3f5; }
   #howto { display: none; max-width: 640px; background: #101c28; border: 1px solid #2a3a4a; border-radius: 10px; padding: 14px 20px; font-size: 14px; line-height: 1.7; margin-top: 14px; text-align: left; }
   #howto b { color: #7dffb0; }
   #sum-lines { font-size: 16px; line-height: 1.9; color: #cfe3f5; margin: 10px 0; }
@@ -116,7 +123,7 @@
 <!-- ============ Title ============ -->
 <div class="screen" id="screen-title">
   <h1>SKYWARD</h1>
-  <div class="sub">3D Flight Simulator — five aircraft, six missions, three skies</div>
+  <div class="sub">3D Flight Simulator — seven aircraft, seven missions, five skies</div>
   <div><button class="btn" id="title-hangar">ENTER HANGAR</button><button class="btn ghost" id="title-how">HOW TO FLY</button></div>
   <div id="howto">
     <b>Throttle</b> W / S (Shift / Ctrl for fine) &nbsp;•&nbsp; <b>Pitch &amp; roll</b> arrow keys or mouse (move to steer)<br>
@@ -130,15 +137,16 @@
 <!-- ============ Hangar ============ -->
 <div class="screen" id="screen-hangar">
   <h2>HANGAR — CHOOSE YOUR AIRCRAFT</h2>
-  <div class="sub">Each one flies differently. Pick the tool for the mission.</div>
+  <div class="sub">Seven aircraft, seven missions, three locations, five skies — pick the tool for the mission.</div>
   <div class="cards" id="hangar-cards"></div>
+  <div id="hangar-overview"></div>
   <div><button class="btn" id="hangar-next">CONTINUE TO MISSIONS →</button></div>
 </div>
 
 <!-- ============ Missions ============ -->
 <div class="screen" id="screen-missions">
   <h2>MISSIONS</h2>
-  <div class="sub">Six sorties. Fly the objective, mind the fuel, bring her home.</div>
+  <div class="sub">Seven sorties. Fly the objective, mind the fuel, bring her home.</div>
   <div class="cards" id="mission-cards"></div>
   <div class="sel-row"><span class="lbl">LOCATION</span><span id="loc-sel"></span></div>
   <div class="sel-row"><span class="lbl">WEATHER</span><span id="wx-sel"></span></div>

@@ -17,6 +17,8 @@ export class World {
     this.rand = mulberry32(this.location.seed * 131 + 7);
     this.clouds = [];
     this.papiUnits = [];
+    this.papiSprites = [];
+    this.rain = null;
     this.beacon = null;
     this.time = 0;
     this.buildTerrain();
@@ -26,6 +28,7 @@ export class World {
     this.buildHangars();
     this.buildCity();
     this.buildClouds();
+    if (this.weather.rain) this.buildRain();
     this.applyWeather();
   }
 
@@ -142,23 +145,73 @@ export class World {
     };
     desig(-L / 2 + 90, -12); desig(-L / 2 + 90, 12);
     desig(L / 2 - 90, -12); desig(L / 2 - 90, 12);
-    // Approach light system: white bars stepping out 720 m before the RWY 09 threshold.
+    // Approach light system: raised glowing bars stepping out 720 m before the
+    // RWY 09 threshold — white bars on posts with bright lamps and amber ends, so
+    // they read from the air instead of lying flat and invisible at a shallow angle.
+    const barGlow = (() => {
+      const c = document.createElement('canvas');
+      c.width = 64; c.height = 64;
+      const g = c.getContext('2d');
+      const grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+      grad.addColorStop(0, 'rgba(255,246,200,0.9)');
+      grad.addColorStop(0.5, 'rgba(255,240,170,0.3)');
+      grad.addColorStop(1, 'rgba(255,240,170,0)');
+      g.fillStyle = grad; g.fillRect(0, 0, 64, 64);
+      return new THREE.CanvasTexture(c);
+    })();
     for (let i = 1; i <= 6; i += 1) {
-      const bar = new THREE.Mesh(new THREE.PlaneGeometry(3, 24), white);
-      bar.rotation.x = -Math.PI / 2;
-      bar.position.set(-L / 2 - i * 120, RUNWAY.elevation + 0.3, 0);
+      const bx = -L / 2 - i * 120;
+      const bar = new THREE.Mesh(
+        new THREE.BoxGeometry(4, 1.6, 26),
+        new THREE.MeshBasicMaterial({ color: 0xfff6c8 }),
+      );
+      bar.position.set(bx, RUNWAY.elevation + 2.2, 0);
       g.add(bar);
+      for (const s of [-1, 1]) {
+        const post = new THREE.Mesh(new THREE.BoxGeometry(1, 2.4, 1), new THREE.MeshLambertMaterial({ color: 0x3a4a58 }));
+        post.position.set(bx, RUNWAY.elevation + 1.2, s * 12);
+        g.add(post);
+      }
+      const lampGeo = new THREE.SphereGeometry(1.3, 8, 6);
+      const lampMat = new THREE.MeshBasicMaterial({ color: 0xfffbe0 });
+      const amberMat = new THREE.MeshBasicMaterial({ color: 0xffa01a });
+      for (let k = -2; k <= 2; k += 1) {
+        const lamp = new THREE.Mesh(lampGeo, k === 0 ? amberMat : lampMat);
+        lamp.position.set(bx, RUNWAY.elevation + 3.4, k * 5);
+        g.add(lamp);
+      }
+      const glow = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: barGlow, transparent: true, depthWrite: false, opacity: 0.55, fog: false,
+      }));
+      glow.position.set(bx, RUNWAY.elevation + 3.5, 0);
+      glow.scale.set(55, 22, 1);
+      g.add(glow);
     }
-    // PAPI: 4 units left of the approach end (RWY 09), 300 m past the threshold.
+    // PAPI: 4 large units left of the approach end (RWY 09), 300 m past the
+    // threshold. Each unit is a 10 m wide box on a dark backboard with a glow halo,
+    // so the white/red lights read from 700 m out on final instead of vanishing.
     const papiX = -L / 2 + 300;
     for (let i = 0; i < 4; i += 1) {
+      const board = new THREE.Mesh(
+        new THREE.BoxGeometry(2, 9, 15),
+        new THREE.MeshLambertMaterial({ color: 0x14181c }),
+      );
+      board.position.set(papiX + 3, RUNWAY.elevation + 4.5, 30 + i * 18);
+      g.add(board);
       const unit = new THREE.Mesh(
-        new THREE.BoxGeometry(4, 2, 3),
+        new THREE.BoxGeometry(5, 7, 12),
         new THREE.MeshBasicMaterial({ color: 0xffffff }),
       );
-      unit.position.set(papiX, RUNWAY.elevation + 1, 28 + i * 6);
+      unit.position.set(papiX, RUNWAY.elevation + 4, 30 + i * 18);
       g.add(unit);
       this.papiUnits.push(unit);
+      const halo = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: barGlow, transparent: true, depthWrite: false, opacity: 0.9, fog: false,
+      }));
+      halo.position.set(papiX - 3, RUNWAY.elevation + 4, 30 + i * 18);
+      halo.scale.set(42, 42, 1);
+      g.add(halo);
+      this.papiSprites.push(halo);
     }
     this.scene.add(g);
     this.runwayGroup = g;
@@ -218,10 +271,10 @@ export class World {
     if (count === 0) return;
     const geo = new THREE.BoxGeometry(1, 1, 1);
     const mat = new THREE.MeshLambertMaterial({ color: 0x9aa7b5 });
-    const win = new THREE.MeshLambertMaterial({ color: 0x2b3644, emissive: 0xffc36b, emissiveIntensity: 0.35 });
     const inst = new THREE.InstancedMesh(geo, mat, count);
     const dummy = new THREE.Object3D();
     const rand = mulberry32(L.seed * 17 + 3);
+    const towers = [];
     let placed = 0;
     for (let i = 0; i < count; i += 1) {
       const gx = 2400 + rand() * 2600;
@@ -234,14 +287,80 @@ export class World {
       dummy.scale.set(w, hgt, d);
       dummy.updateMatrix();
       inst.setMatrixAt(placed, dummy.matrix);
+      towers.push({ x: gx, z: gz, w, d, h: hgt });
       placed += 1;
     }
     inst.count = placed;
     this.scene.add(inst);
-    // A few lit window strips on the tallest blocks.
-    const strip = new THREE.Mesh(new THREE.BoxGeometry(300, 4, 2), win);
-    strip.position.set(2600, RUNWAY.elevation + 120, 0);
-    this.scene.add(strip);
+    // Lit windows: small glowing panes on the east (+x) face of every tower — the
+    // face the sunset money shot looks at — so the skyline reads as a living city
+    // at dusk instead of a row of grey slabs. Two warm/cool tones, ~45% of the grid lit.
+    const winGeo = new THREE.PlaneGeometry(7, 9);
+    const warmMat = new THREE.MeshBasicMaterial({ color: 0xffc36b });
+    const coolMat = new THREE.MeshBasicMaterial({ color: 0xd8ecff });
+    const wrand = mulberry32(L.seed * 31 + 11);
+    const warm = [];
+    const cool = [];
+    for (const t of towers) {
+      const rows = Math.max(1, Math.floor((t.h - 16) / 16));
+      const cols = Math.max(1, Math.floor((t.d - 10) / 14));
+      for (let r = 0; r < rows; r += 1) {
+        for (let c = 0; c < cols; c += 1) {
+          if (wrand() > 0.45) continue; // unlit window — the dark facade shows through
+          const wy = RUNWAY.elevation + 12 + r * 16;
+          const wz = t.z - t.d / 2 + 7 + c * 14 + (wrand() - 0.5) * 2;
+          (wrand() < 0.7 ? warm : cool).push([t.x + t.w / 2 + 0.6, wy, wz]);
+        }
+      }
+    }
+    const placeWindows = (list, material) => {
+      if (!list.length) return;
+      const im = new THREE.InstancedMesh(winGeo, material, list.length);
+      list.forEach(([x, y, z], i) => {
+        dummy.position.set(x, y, z);
+        dummy.rotation.set(0, Math.PI / 2, 0);
+        dummy.scale.set(1, 1, 1);
+        dummy.updateMatrix();
+        im.setMatrixAt(i, dummy.matrix);
+      });
+      this.scene.add(im);
+    };
+    placeWindows(warm, warmMat);
+    placeWindows(cool, coolMat);
+    // A few bright window strips on the tallest blocks, for the long-distance read.
+    const stripMat = new THREE.MeshBasicMaterial({ color: 0xffc36b });
+    for (const [sx, sy] of [[2600, 120], [3200, 180], [4100, 90]]) {
+      const strip = new THREE.Mesh(new THREE.BoxGeometry(300, 5, 2), stripMat);
+      strip.position.set(sx, RUNWAY.elevation + sy, 0);
+      this.scene.add(strip);
+    }
+  }
+
+  /** Rain streaks for the rain/thunderstorm presets: vertical line segments in a
+   *  compact box that follows the aircraft (setRainFocus), so the rain is dense
+   *  enough to see — a world-sized scatter of points was too sparse to read. */
+  buildRain() {
+    const n = 600;
+    const pos = new Float32Array(n * 6);
+    const rand = mulberry32(99);
+    for (let i = 0; i < n; i += 1) {
+      const x = (rand() - 0.5) * 700;
+      const y = rand() * 500;
+      const z = (rand() - 0.5) * 700;
+      pos[i * 6] = x; pos[i * 6 + 1] = y; pos[i * 6 + 2] = z;
+      pos[i * 6 + 3] = x; pos[i * 6 + 4] = y - 10; pos[i * 6 + 5] = z;
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    const mat = new THREE.LineBasicMaterial({ color: 0xcfe0ee, transparent: true, opacity: 0.5 });
+    this.rain = new THREE.LineSegments(geo, mat);
+    this.rain.position.set(0, 0, 0);
+    this.scene.add(this.rain);
+  }
+
+  /** Keep the rain box centred on the aircraft, so the streaks surround the view. */
+  setRainFocus(x, z) {
+    if (this.rain) this.rain.position.set(x, 0, z);
   }
 
   buildClouds() {
@@ -310,19 +429,25 @@ export class World {
     this.wind = { x: Math.sin(windRad), z: Math.cos(windRad), kt: W.windKt };
   }
 
-  /** PAPI colours from the aircraft's angle above the PAPI units (3.0 deg glide).
-   *  The 3D units change colour with the angle too, so the lights on the ground match
-   *  the PAPI dots on the HUD. */
+  /** PAPI colours from the aircraft's height above the 3 deg glidepath, measured
+   *  from the PAPI units: on the path the sightline is 3.0 deg (2 white / 2 red),
+   *  above it more white, below it more red. (Measuring the raw sightline angle
+   *  to the units is wrong — the units sit 300 m past the threshold, so an
+   *  on-path aircraft 1.3 km out would read all red.) The 3D units change colour
+   *  with the angle too, so the lights on the ground match the PAPI dots on the HUD. */
   updatePapi(px, py, pz) {
     const papiX = -RUNWAY.length / 2 + 300;
     const dx = px - papiX;
-    const dz = pz - 44;
+    const dz = pz - 57;
     const dist = Math.hypot(dx, dz);
+    const distThr = Math.abs(px + RUNWAY.length / 2);
+    const pathAlt = RUNWAY.elevation + Math.tan((3 * Math.PI) / 180) * distThr;
     const angle = dist < 50 ? 3.0
-      : (Math.atan2(py - (RUNWAY.elevation + 1), dist) * 180) / Math.PI;
+      : 3.0 + (Math.atan2(py - pathAlt, dist) * 180) / Math.PI;
     const thresholds = [3.5, 3.2, 2.8, 2.5];
     const colors = thresholds.map((t) => (angle > t ? 1 : 0));
     this.papiUnits.forEach((u, i) => u.material.color.setHex(colors[i] ? 0xffffff : 0xff2222));
+    this.papiSprites.forEach((s, i) => s.material.color.setHex(colors[i] ? 0xffffff : 0xff3333));
     return colors;
   }
 
@@ -338,5 +463,15 @@ export class World {
       if (c.position.z < -7500) c.position.z = 7500;
     }
     if (this.beacon) this.beacon.visible = (this.time % 1.4) < 0.9;
+    if (this.rain) {
+      const pos = this.rain.geometry.attributes.position;
+      for (let i = 0; i < pos.count; i += 2) {
+        let y = pos.getY(i) - 260 * dt;
+        if (y < 0) y += 500;
+        pos.setY(i, y);
+        pos.setY(i + 1, y - 10);
+      }
+      pos.needsUpdate = true;
+    }
   }
 }

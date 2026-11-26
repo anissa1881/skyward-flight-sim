@@ -6,9 +6,11 @@ export const KT = 1.94384; // m/s -> knots
 export const FT = 3.28084; // m -> feet
 export const BEST_KEY = 'skyward.best';
 
-/** The five flyable aircraft. Handling really differs: the interceptor is twitchy and
+/** The seven flyable aircraft. Handling really differs: the interceptor is twitchy and
  *  fast, the airliner is heavy and forgiving, the STOL is slow and floats at low speed,
- *  the trainer is the honest all-rounder, and the freighter is a heavy twin-turboprop. */
+ *  the trainer is the honest all-rounder, the freighter is a heavy twin-turboprop,
+ *  the helicopter is slow, agile and lifts off at 30 kt, and the motor-glider sips
+ *  fuel and floats on a breath of lift. */
 export const AIRCRAFT = {
   falcon: {
     id: 'falcon',
@@ -115,8 +117,50 @@ export const AIRCRAFT = {
     desc: 'Twin-turboprop freighter. Heavy, steady, hauls cargo through weather the others avoid.',
     stats: { speed: 0.5, agility: 0.25, stall: 0.7, range: 1.0, stol: 0.35 },
   },
+  heron: {
+    id: 'heron',
+    name: 'Heron H-60 Helicopter',
+    role: 'Helicopter',
+    color: 0xd86a2e,
+    accent: 0x2e4a6b,
+    maxSpeedKt: 130,
+    cruiseKt: 100,
+    stallKt: 25,
+    rotateKt: 30,
+    accel: 0.8,
+    turnRate: 1.1,
+    pitchRate: 1.0,
+    gLimit: 3,
+    climbRateFpm: 1800,
+    fuelCap: 100,
+    fuelBurn: 0.9,
+    rangeNm: 350,
+    desc: 'Rescue helicopter. Lifts off at 30 kt, turns on a dime, hovers low over the harbour.',
+    stats: { speed: 0.25, agility: 0.9, stall: 0.98, range: 0.3, stol: 1.0 },
+  },
+  albatross: {
+    id: 'albatross',
+    name: 'Albatross G-2 Motor Glider',
+    role: 'Motor Glider',
+    color: 0xe8e4d8,
+    accent: 0x3a7d5a,
+    maxSpeedKt: 110,
+    cruiseKt: 80,
+    stallKt: 32,
+    rotateKt: 40,
+    accel: 0.45,
+    turnRate: 0.9,
+    pitchRate: 0.85,
+    gLimit: 4,
+    climbRateFpm: 600,
+    fuelCap: 100,
+    fuelBurn: 0.35,
+    rangeNm: 900,
+    desc: 'Motor glider with a 20 m wing. Barely sips fuel, floats forever, stalls at 32 kt.',
+    stats: { speed: 0.2, agility: 0.7, stall: 0.95, range: 0.85, stol: 0.7 },
+  },
 };
-export const AIRCRAFT_ORDER = ['falcon', 'skybus', 'bush', 'skylark', 'condor'];
+export const AIRCRAFT_ORDER = ['falcon', 'skybus', 'bush', 'skylark', 'condor', 'heron', 'albatross'];
 
 /** The three locations. Each one re-seeds the terrain, the palette and the skyline. */
 export const LOCATIONS = {
@@ -212,10 +256,46 @@ export const WEATHER = {
     turb: 0.6,
     cloud: 1.0,
   },
+  rain: {
+    id: 'rain',
+    name: 'Rain',
+    desc: 'Steady rain over the field. Grey sky, slick runway, rain streaks in the air.',
+    sky: 0x6b7c8c,
+    horizon: 0x93a5b3,
+    fog: 0x93a5b3,
+    fogNear: 3500,
+    fogFar: 12000,
+    sun: 0xdde4ea,
+    sunElev: 40,
+    sunAz: 180,
+    windKt: 12,
+    windDir: 210,
+    turb: 0.25,
+    cloud: 0.9,
+    rain: true,
+  },
+  thunder: {
+    id: 'thunder',
+    name: 'Thunderstorm',
+    desc: 'A full thunderstorm: black cloud base, heavy rain and a 28 kt gusting crosswind.',
+    sky: 0x3d454e,
+    horizon: 0x6b7680,
+    fog: 0x6b7680,
+    fogNear: 1800,
+    fogFar: 7500,
+    sun: 0xc9cfd6,
+    sunElev: 25,
+    sunAz: 200,
+    windKt: 28,
+    windDir: 170,
+    turb: 0.85,
+    cloud: 1.0,
+    rain: true,
+  },
 };
-export const WEATHER_ORDER = ['clear', 'sunset', 'storm'];
+export const WEATHER_ORDER = ['clear', 'sunset', 'storm', 'rain', 'thunder'];
 
-/** Six missions. Each names its location, weather, recommended aircraft and objectives. */
+/** Seven missions. Each names its location, weather, recommended aircraft and objectives. */
 export const MISSIONS = {
   takeoff: {
     id: 'takeoff',
@@ -234,9 +314,9 @@ export const MISSIONS = {
   rings: {
     id: 'rings',
     name: 'Canyon Ring Slalom',
-    desc: 'Eight 60 m rings through the valley canyon, in order, against a 3-minute clock.',
+    desc: 'Eight 60 m rings through the valley canyon in the rain, in order, against a 3-minute clock.',
     location: 'valley',
-    weather: 'clear',
+    weather: 'rain',
     aircraft: 'falcon',
     timeLimit: 180,
     objectives: [
@@ -286,9 +366,9 @@ export const MISSIONS = {
   stormils: {
     id: 'stormils',
     name: 'Thunderstorm ILS Landing',
-    desc: 'A loaded Condor freighter in a full storm: gusts, rain haze and a 22 kt crosswind on RWY 09. Fly the ILS and put her down.',
+    desc: 'A loaded Condor freighter in a full thunderstorm: gusts, heavy rain and a 28 kt crosswind on RWY 09. Fly the ILS and put her down.',
     location: 'meridian',
-    weather: 'storm',
+    weather: 'thunder',
     aircraft: 'condor',
     timeLimit: 480,
     objectives: [
@@ -296,8 +376,21 @@ export const MISSIONS = {
       { id: 'land', text: 'Land inside the envelope' },
     ],
   },
+  rescue: {
+    id: 'rescue',
+    name: 'Harbour Rescue — Low-Level Ring Run',
+    desc: 'Fly the Heron helicopter low over the harbour in the rain: six rescue rings in order, below 300 ft, against a 5-minute clock.',
+    location: 'meridian',
+    weather: 'rain',
+    aircraft: 'heron',
+    timeLimit: 300,
+    objectives: [
+      { id: 'gates', text: 'Fly through rescue rings 0/6' },
+      { id: 'time', text: 'Beat the clock — 5:00' },
+    ],
+  },
 };
-export const MISSION_ORDER = ['takeoff', 'rings', 'ils', 'emergency', 'recon', 'stormils'];
+export const MISSION_ORDER = ['takeoff', 'rings', 'ils', 'emergency', 'recon', 'stormils', 'rescue'];
 
 export const RUNWAY = {
   length: 3200,

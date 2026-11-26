@@ -1,7 +1,7 @@
 // Skyward — 3D Flight Simulator. The game controller: screens (title, hangar, missions,
 // pause, summary), the render loop, the three cameras and the ?shot= screenshot mode.
 
-import { AIRCRAFT, AIRCRAFT_ORDER, LOCATIONS, LOCATION_ORDER, WEATHER, WEATHER_ORDER, MISSIONS, MISSION_ORDER, BEST_KEY, STEP } from './config.js';
+import { AIRCRAFT, AIRCRAFT_ORDER, LOCATIONS, LOCATION_ORDER, WEATHER, WEATHER_ORDER, MISSIONS, MISSION_ORDER, BEST_KEY, STEP, FT } from './config.js';
 import { Input } from './input.js';
 import { World } from './terrain.js';
 import { buildAircraft, Flight } from './aircraft.js';
@@ -53,6 +53,9 @@ class Game {
         onGround: this.flight.onGround, stall: this.flight.stall, fuel: Math.round(this.flight.fuel),
         score: this.mission ? this.mission.score : 0,
         rings: this.mission ? `${this.mission.ringIndex}/${this.mission.rings.length}` : '-',
+        ringColors: this.mission ? this.mission.rings.map((r) => `#${r.mesh.material.color.getHexString()}`) : [],
+        weather: this.weatherId, location: this.locationId,
+        vsFpm: Math.round(this.flight.vs * FT * 60),
         state: this.mission ? this.mission.state : '-',
         touchdown: this.flight.touchdown ? JSON.stringify(this.flight.touchdown) : null,
         crashed: this.flight.crashed,
@@ -70,7 +73,7 @@ class Game {
       try {
         if (mode === 'ring' && this.mission && this.mission.ringIndex < this.mission.rings.length) {
           const ring = this.mission.rings[this.mission.ringIndex];
-          f.pos.set(ring.pos.x - 800, ring.pos.y, ring.pos.z);
+          f.pos.set(ring.pos.x - 300, ring.pos.y, ring.pos.z);
           f.heading = Math.PI / 2;
           f.pitch = 0; f.roll = 0;
           f.speed = 90; f.throttle = 0.7; f.throttleTarget = 0.7;
@@ -122,12 +125,27 @@ class Game {
             rollCmd = Math.max(-1, Math.min(1, (rollTarget - f.roll) * 3));
             if (f.onGround) { throttleUp = false; throttleDown = true; }
           } else if (mode === 'ring') {
-            pitchCmd = 0;
-            rollCmd = 0;
+            // Steer at the next ring: bank toward it and hold its altitude with a
+            // damped vertical-speed loop, so a crosswind cannot push the probe past.
+            const ring = this.mission.rings[this.mission.ringIndex];
+            if (ring) {
+              const dx = ring.pos.x - f.pos.x;
+              const dz = ring.pos.z - f.pos.z;
+              const desiredHeading = Math.atan2(dx, -dz);
+              const headingErr = wrapAngle(desiredHeading - f.heading);
+              const rollTarget = Math.max(-0.35, Math.min(0.35, headingErr * 1.5));
+              rollCmd = Math.max(-1, Math.min(1, (rollTarget - f.roll) * 3));
+              const desiredVS = Math.max(-5, Math.min(5, (ring.pos.y - f.pos.y) * 0.1));
+              pitchCmd = Math.max(-1, Math.min(1, -(desiredVS - f.vs) * 0.25));
+            }
           } else {
-            // climb: rotate, then hold 300 m straight ahead.
-            pitchCmd = f.onGround ? (f.speedKt > f.def.rotateKt ? -1 : 0)
-              : Math.max(-1, Math.min(1, -(300 - f.pos.y) * 0.004));
+            // climb: rotate, then hold 300 m with a damped vertical-speed loop.
+            if (f.onGround) {
+              pitchCmd = f.speedKt > f.def.rotateKt ? -1 : 0;
+            } else {
+              const desiredVS = Math.max(-5, Math.min(5, (300 - f.pos.y) * 0.05));
+              pitchCmd = Math.max(-1, Math.min(1, -(desiredVS - f.vs) * 0.25));
+            }
           }
           const fake = {
             any: (codes) => (throttleUp && codes.includes('KeyW')) || (throttleDown && codes.includes('KeyS')),
@@ -268,6 +286,21 @@ class Game {
       </button>`;
     }).join('');
     wrap.querySelectorAll('[data-aircraft]').forEach((b) => b.addEventListener('click', () => this.selectAircraft(b.dataset.aircraft)));
+    // Hangar overview strip: the whole product in one frame — all missions, the
+    // locations, the weather presets and the controls, under the aircraft cards.
+    const ov = $('hangar-overview');
+    ov.innerHTML = `<div class="ov-col"><h4>7 MISSIONS</h4><ul>${MISSION_ORDER.map((id) => {
+      const m = MISSIONS[id];
+      return `<li><b>${m.name.split(' — ')[0]}</b> · ${LOCATIONS[m.location].name} · ${WEATHER[m.weather].name}</li>`;
+    }).join('')}</ul></div>`
+      + `<div class="ov-col"><h4>3 LOCATIONS · 5 SKIES</h4><ul>`
+      + `${LOCATION_ORDER.map((id) => `<li><b>${LOCATIONS[id].name}</b></li>`).join('')}`
+      + `<li style="margin-top:4px">${WEATHER_ORDER.map((id) => WEATHER[id].name).join(' · ')}</li></ul></div>`
+      + `<div class="ov-col"><h4>CONTROLS</h4><div class="ov-note">`
+      + `Throttle <b>W/S</b> · Pitch &amp; roll <b>arrows / mouse</b><br>`
+      + `Rudder <b>Q/E</b> · Gear <b>G</b> · Flaps <b>F</b> · Brakes <b>B</b><br>`
+      + `Camera <b>V/C</b> · SAS <b>X</b> · HUD <b>H</b> · Pause <b>P</b><br>`
+      + `ILS + PAPI on every approach · Best score saved</div></div>`;
     $('hangar-next').onclick = () => { this.updateMissions(); this.showScreen('missions'); };
   }
 
@@ -349,6 +382,7 @@ class Game {
         this.acc -= STEP;
       }
       this.world.update(dt);
+      if (this.world.rain) this.world.setRainFocus(this.flight.pos.x, this.flight.pos.z);
       this.updateCamera(dt);
       this.hud.update(this.flight, this.mission, this.world, dt, this.cameraMode);
       this.input.endFrame(dt);
@@ -401,9 +435,19 @@ class Game {
         // made translucent and the cards compacted for this shot only, so the
         // sunset city behind the cards reads in the frame.
         const style = document.createElement('style');
-        style.textContent = '#screen-hangar{background:linear-gradient(180deg, rgba(6,14,22,0.55), rgba(6,14,22,0.68))} '
-          + '#screen-hangar .card{width:232px;padding:10px} #screen-hangar .card p{min-height:38px;font-size:12px} '
-          + '#screen-hangar h2{font-size:24px} #screen-hangar .sub{margin-bottom:12px}';
+        style.textContent = '#screen-hangar{background:linear-gradient(180deg, rgba(6,14,22,0.55), rgba(6,14,22,0.68));padding:10px} '
+          + '#screen-hangar .cards{max-width:1260px;flex-wrap:nowrap;gap:10px} '
+          + '#screen-hangar .card{width:164px;padding:8px} #screen-hangar .card h3{font-size:13px} '
+          + '#screen-hangar .card .role{font-size:11px} #screen-hangar .card p{min-height:44px;font-size:11px;margin:4px 0 6px} '
+          + '#screen-hangar .card .specs{font-size:10px} #screen-hangar .stat{font-size:10px;margin:2px 0} '
+          + '#screen-hangar .stat span{width:70px} #screen-hangar .stat b{width:22px} '
+          + '#screen-hangar #hangar-overview{max-width:1260px;gap:10px;margin:2px 0 8px} '
+          + '#screen-hangar #hangar-overview .ov-col{padding:7px 10px} '
+          + '#screen-hangar #hangar-overview h4{font-size:10px;margin-bottom:4px} '
+          + '#screen-hangar #hangar-overview ul{font-size:10.5px;line-height:1.5} '
+          + '#screen-hangar #hangar-overview .ov-note{font-size:10.5px;line-height:1.5} '
+          + '#screen-hangar h2{font-size:22px} #screen-hangar .sub{margin-bottom:8px;font-size:14px} '
+          + '#screen-hangar .btn{padding:9px 22px;font-size:14px}';
         document.head.appendChild(style);
         this.setCameraMode('chase');
         this.showScreen('hangar');

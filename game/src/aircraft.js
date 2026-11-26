@@ -97,6 +97,55 @@ export function buildAircraft(kind) {
     const p1 = add(new THREE.Mesh(propGeo, dark), -6.5, 0.6, -3.9);
     const p2 = add(new THREE.Mesh(propGeo, dark), 6.5, 0.6, -3.9);
     g.userData.props = [p1, p2];
+  } else if (kind === 'heron') {
+    // Heron H-60 helicopter: rounded cabin, glass nose, tail boom, main rotor + tail rotor, skids.
+    const cabin = add(new THREE.Mesh(new THREE.SphereGeometry(1.5, 12, 10), body), 0, 0, 0);
+    cabin.scale.set(1, 0.95, 1.7);
+    const nose = add(new THREE.Mesh(new THREE.SphereGeometry(1.1, 10, 8), glass), 0, 0.1, -2.2);
+    nose.scale.set(1, 0.85, 1.1);
+    const boom = add(new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.7, 6.5, 8), body), 0, 0.4, 4.6);
+    boom.rotation.x = Math.PI / 2 - 0.12;
+    const fin = add(new THREE.Mesh(new THREE.BoxGeometry(0.14, 2.0, 1.6), accent), 0, 1.3, 7.6);
+    fin.rotation.x = -0.25;
+    const tailRotor = add(new THREE.Mesh(new THREE.BoxGeometry(0.12, 2.4, 0.22), dark), 0.5, 1.2, 7.7);
+    g.userData.tailRotor = tailRotor;
+    const mast = add(new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 1.2, 6), dark), 0, 1.9, 0);
+    const rotor = new THREE.Group();
+    const bladeGeo = new THREE.BoxGeometry(9.5, 0.1, 0.55);
+    const b1 = new THREE.Mesh(bladeGeo, dark);
+    const b2 = new THREE.Mesh(bladeGeo, dark);
+    b2.rotation.y = Math.PI / 2;
+    const hub = new THREE.Mesh(new THREE.SphereGeometry(0.4, 8, 6), accent);
+    rotor.add(b1, b2, hub);
+    rotor.position.set(0, 2.5, 0);
+    g.add(rotor);
+    g.userData.rotor = rotor;
+    const skidGeo = new THREE.CylinderGeometry(0.09, 0.09, 4.5, 6);
+    skidGeo.rotateX(Math.PI / 2);
+    const sk1 = add(new THREE.Mesh(skidGeo, dark), -1.2, -1.5, 0);
+    const sk2 = add(new THREE.Mesh(skidGeo, dark), 1.2, -1.5, 0);
+    const strutGeo = new THREE.CylinderGeometry(0.07, 0.07, 0.9, 6);
+    for (const s of [-1.2, 1.2]) for (const zz of [-1.2, 1.2]) {
+      const st = add(new THREE.Mesh(strutGeo, dark), s, -1.05, zz);
+      st.rotation.z = s < 0 ? 0.4 : -0.4;
+    }
+  } else if (kind === 'albatross') {
+    // Albatross G-2 motor glider: slim fuselage, very long slender wing, T-tail, small prop.
+    const fus = add(new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.4, 8.5, 10), body), 0, 0, 0);
+    fus.rotation.x = Math.PI / 2;
+    const nose = add(new THREE.Mesh(new THREE.ConeGeometry(0.55, 1.6, 10), accent), 0, 0, -5.0);
+    nose.rotation.x = -Math.PI / 2;
+    const canopy = add(new THREE.Mesh(new THREE.SphereGeometry(0.55, 10, 8), glass), 0, 0.5, -1.6);
+    canopy.scale.set(1, 0.7, 2.0);
+    const wing = add(new THREE.Mesh(new THREE.BoxGeometry(20, 0.14, 1.3), body), 0, 0.35, 0.2);
+    const tipGeo = new THREE.BoxGeometry(0.12, 0.9, 1.1);
+    add(new THREE.Mesh(tipGeo, accent), -10, 0.7, 0.2);
+    add(new THREE.Mesh(tipGeo, accent), 10, 0.7, 0.2);
+    const stab = add(new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.12, 0.9), body), 0, 1.5, 4.1);
+    const fin = add(new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.6, 1.2), accent), 0, 0.8, 4.1);
+    fin.rotation.x = -0.25;
+    const prop = add(new THREE.Mesh(new THREE.BoxGeometry(0.14, 2.4, 0.24), dark), 0, 0, -6.0);
+    g.userData.prop = prop;
   } else {
     // Bushmaster STOL: high wing, big tundra tyres, tail-dragger stance.
     const fus = add(new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.7, 8.5, 10), body), 0, 0, 0);
@@ -339,5 +388,7 @@ export class Flight {
     if (group.userData.gear) group.userData.gear.visible = this.gear;
     if (group.userData.prop) group.userData.prop.rotation.z = this.propSpin;
     if (group.userData.props) for (const p of group.userData.props) p.rotation.z = this.propSpin;
+    if (group.userData.rotor) group.userData.rotor.rotation.y = this.propSpin;
+    if (group.userData.tailRotor) group.userData.tailRotor.rotation.x = this.propSpin * 3;
   }
 }
