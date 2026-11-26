@@ -292,33 +292,49 @@ export class World {
     }
     inst.count = placed;
     this.scene.add(inst);
-    // Lit windows: small glowing panes on the east (+x) face of every tower — the
-    // face the sunset money shot looks at — so the skyline reads as a living city
-    // at dusk instead of a row of grey slabs. Two warm/cool tones, ~45% of the grid lit.
-    const winGeo = new THREE.PlaneGeometry(7, 9);
+    // Lit windows: glowing panes on ALL FOUR faces of every tower, so the skyline
+    // reads as a living city from any angle instead of a row of grey slabs — the
+    // money shot looks west at the east faces, but the hangar backdrop and other
+    // angles see the rest. Two warm/cool tones, ~65% of the grid lit, panes a
+    // touch larger (8x10) so they still read at 1-3 km. (Was east face only,
+    // 45% lit: most towers showed no lit window at all from the money shot.)
+    const winGeo = new THREE.PlaneGeometry(8, 10);
     const warmMat = new THREE.MeshBasicMaterial({ color: 0xffc36b });
     const coolMat = new THREE.MeshBasicMaterial({ color: 0xd8ecff });
     const wrand = mulberry32(L.seed * 31 + 11);
     const warm = [];
     const cool = [];
+    // [axis, sign, grid-axis, rotationY] — offsets/spans computed per tower below.
+    const faces = [
+      ['x', 1, 'z', Math.PI / 2],
+      ['x', -1, 'z', -Math.PI / 2],
+      ['z', 1, 'x', 0],
+      ['z', -1, 'x', Math.PI],
+    ];
     for (const t of towers) {
-      const rows = Math.max(1, Math.floor((t.h - 16) / 16));
-      const cols = Math.max(1, Math.floor((t.d - 10) / 14));
-      for (let r = 0; r < rows; r += 1) {
-        for (let c = 0; c < cols; c += 1) {
-          if (wrand() > 0.45) continue; // unlit window — the dark facade shows through
-          const wy = RUNWAY.elevation + 12 + r * 16;
-          const wz = t.z - t.d / 2 + 7 + c * 14 + (wrand() - 0.5) * 2;
-          (wrand() < 0.7 ? warm : cool).push([t.x + t.w / 2 + 0.6, wy, wz]);
+      const rows = Math.max(1, Math.floor((t.h - 14) / 15));
+      for (const [axis, sign, gridAxis, rotY] of faces) {
+        const span = gridAxis === 'z' ? t.d : t.w;
+        const off = sign * ((gridAxis === 'z' ? t.w : t.d) / 2 + 0.6);
+        const cols = Math.max(1, Math.floor((span - 10) / 13));
+        for (let r = 0; r < rows; r += 1) {
+          for (let c = 0; c < cols; c += 1) {
+            if (wrand() > 0.65) continue; // unlit window — the dark facade shows through
+            const wy = RUNWAY.elevation + 11 + r * 15;
+            const gpos = (axis === 'x' ? t.z : t.x) - span / 2 + 7 + c * 13 + (wrand() - 0.5) * 2;
+            const wx = axis === 'x' ? t.x + off : gpos;
+            const wz = axis === 'x' ? gpos : t.z + off;
+            (wrand() < 0.7 ? warm : cool).push([wx, wy, wz, rotY]);
+          }
         }
       }
     }
     const placeWindows = (list, material) => {
       if (!list.length) return;
       const im = new THREE.InstancedMesh(winGeo, material, list.length);
-      list.forEach(([x, y, z], i) => {
+      list.forEach(([x, y, z, rotY], i) => {
         dummy.position.set(x, y, z);
-        dummy.rotation.set(0, Math.PI / 2, 0);
+        dummy.rotation.set(0, rotY, 0);
         dummy.scale.set(1, 1, 1);
         dummy.updateMatrix();
         im.setMatrixAt(i, dummy.matrix);
@@ -327,11 +343,12 @@ export class World {
     };
     placeWindows(warm, warmMat);
     placeWindows(cool, coolMat);
-    // A few bright window strips on the tallest blocks, for the long-distance read.
+    // Bright window strips on the tallest blocks, for the long-distance read —
+    // run north-south so their broad face catches the money shot from the east.
     const stripMat = new THREE.MeshBasicMaterial({ color: 0xffc36b });
-    for (const [sx, sy] of [[2600, 120], [3200, 180], [4100, 90]]) {
-      const strip = new THREE.Mesh(new THREE.BoxGeometry(300, 5, 2), stripMat);
-      strip.position.set(sx, RUNWAY.elevation + sy, 0);
+    for (const [sx, sy, sz] of [[2600, 120, 0], [3200, 180, 0], [4100, 90, 0], [2900, 150, 700], [3600, 210, -700], [3000, 100, -1200]]) {
+      const strip = new THREE.Mesh(new THREE.BoxGeometry(2, 5, 300), stripMat);
+      strip.position.set(sx, RUNWAY.elevation + sy, sz);
       this.scene.add(strip);
     }
   }

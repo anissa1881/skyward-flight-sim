@@ -348,13 +348,15 @@ class Game {
       this.camera.lookAt(f.pos);
     } else {
       // Chase: behind and above the aircraft, looking ahead. A staged shot may
-      // pull the camera further back / higher (runway final) via shotCamBack/Up.
+      // pull the camera further back / higher (runway final) via shotCamBack/Up,
+      // or tilt the view up (money shot) via shotLookUp so the horizon drops and
+      // the empty ground band shrinks.
       const back = this.shotCamBack ?? 26;
       const camUp = this.shotCamUp ?? 8.5;
       const want = f.pos.clone().addScaledVector(forward, -back).addScaledVector(up, camUp)
         .addScaledVector(right, -Math.sin(f.roll) * 4);
       this.camPos.lerp(want, Math.min(1, 6 * dt));
-      const look = f.pos.clone().addScaledVector(forward, 42).addScaledVector(up, 2);
+      const look = f.pos.clone().addScaledVector(forward, 42).addScaledVector(up, this.shotLookUp ?? 2);
       this.camLook.lerp(look, Math.min(1, 8 * dt));
       this.camera.position.copy(this.camPos);
       this.camera.lookAt(this.camLook);
@@ -430,6 +432,11 @@ class Game {
     if (shot) {
       this.shotMode = shot;
       const mode = stageShot(shot, this);
+      // A staged shot may widen the lens (rings: 72) so more of the course fits.
+      if (this.shotFov) {
+        this.camera.fov = this.shotFov;
+        this.camera.updateProjectionMatrix();
+      }
       if (mode === 'hangar') {
         // Hangar shot: the hangar screen over the staged 3D scene. The overlay is
         // made translucent and the cards compacted for this shot only, so the
